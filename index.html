@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ASCII Video</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <label class="button">Choose a video <input id="file" type="file" accept="video/*" hidden></label>
+    <button id="toggle">Pause</button>
+    <button id="replay">Replay intro</button>
+    <label>Detail <input id="cols" type="range" min="60" max="220" value="150"></label>
+    <label><input id="color" type="checkbox" checked> Video colors</label>
+  </header>
+  <p id="message">Choose a video from your device to turn it into ASCII.</p>
+  <canvas id="screen"></canvas>
+  <script src="script.js"></script>
+</body>
+</html>
