@@ -1,6 +1,6 @@
 # ASCII Video
 
-Play any video as animated, colored ASCII art in the browser. Plain HTML, CSS and JavaScript.
+Turn any picture or video into animated, colored ASCII art in the browser. Plain HTML, CSS and JavaScript.
 
 ## Run
 Open `index.html` and choose a video. The video stays on your device.

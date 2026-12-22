@@ -13,6 +13,7 @@ video.playsInline = true;
 const small = document.createElement('canvas');
 const sctx = small.getContext('2d', { willReadFrequently: true });
 
+let source = video;      // the video or picture being shown
 let box = null;          // picture area without black borders
 let appear = [];         // random moment at which each cell shows up
 let introStart = 0;
@@ -21,9 +22,12 @@ const brightness = (d, i) => 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
 
 // Look at the current frame and grow the box around everything that isn't black
 function updateBox() {
-  const w = 160, h = Math.round(160 * video.videoHeight / video.videoWidth);
+  const sw = source.videoWidth || source.naturalWidth;
+  const sh = source.videoHeight || source.naturalHeight;
+  const w = 160, h = Math.max(1, Math.round(160 * sh / sw));
   small.width = w; small.height = h;
-  sctx.drawImage(video, 0, 0, w, h);
+  sctx.clearRect(0, 0, w, h);
+  sctx.drawImage(source, 0, 0, w, h);
   const d = sctx.getImageData(0, 0, w, h).data;
   let x0 = w, y0 = h, x1 = 0, y1 = 0;
   for (let y = 0; y < h; y++) {
@@ -35,7 +39,7 @@ function updateBox() {
     }
   }
   if (x1 <= x0 || y1 <= y0) return;
-  const s = video.videoWidth / w;
+  const s = sw / w;
   const found = { x0: x0 * s, y0: y0 * s, x1: x1 * s, y1: y1 * s };
   box = !box ? found : {
     x0: Math.min(box.x0, found.x0), y0: Math.min(box.y0, found.y0),
@@ -45,15 +49,16 @@ function updateBox() {
 
 function drawFrame(now) {
   requestAnimationFrame(drawFrame);
-  if (video.readyState < 2) return;
-  if (!box || video.currentTime < 3) updateBox();
+  const isVideo = source === video;
+  if (isVideo ? video.readyState < 2 : !source.complete) return;
+  if (!box || (isVideo && video.currentTime < 3)) updateBox();
   if (!box) return;
 
   const bw = box.x1 - box.x0, bh = box.y1 - box.y0;
   const cols = Number($('cols').value);
   const rows = Math.max(1, Math.round(cols * (bh / bw) * (CELL_W / CELL_H)));
   small.width = cols; small.height = rows;
-  sctx.drawImage(video, box.x0, box.y0, bw, bh, 0, 0, cols, rows);
+  sctx.drawImage(source, box.x0, box.y0, bw, bh, 0, 0, cols, rows);
   const d = sctx.getImageData(0, 0, cols, rows).data;
 
   // Stretch contrast, ignoring the darkest and brightest 2%
@@ -88,17 +93,35 @@ function drawFrame(now) {
   }
 }
 
+function start(next) {
+  source = next;
+  box = null;
+  introStart = performance.now();
+  $('message').textContent = '';
+  $('toggle').hidden = next !== video;
+  $('toggle').textContent = 'Pause';
+}
+
+const fail = () => $('message').textContent = 'This file could not be opened. Try a JPG, PNG or MP4.';
+let url = '';
+
 $('file').addEventListener('change', e => {
   const file = e.target.files[0];
   if (!file) return;
-  URL.revokeObjectURL(video.src);
-  box = null;
-  video.src = URL.createObjectURL(file);
-  video.play().then(() => {
-    introStart = performance.now();
-    $('message').textContent = '';
-    $('toggle').textContent = 'Pause';
-  }).catch(() => $('message').textContent = 'This video could not be played. Try an MP4 (H.264) file.');
+  video.pause();
+  URL.revokeObjectURL(url);
+  url = URL.createObjectURL(file);
+
+  if (file.type.startsWith('image/')) {
+    const img = new Image();
+    img.onload = () => start(img);
+    img.onerror = fail;
+    img.src = url;
+  } else {
+    video.src = url;
+    video.play().then(() => start(video)).catch(fail);
+  }
+  e.target.value = ''; // allows picking the same file again
 });
 
 $('toggle').onclick = () => {
